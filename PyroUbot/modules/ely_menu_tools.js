@@ -12,7 +12,7 @@ export const meta = {
 
 export async function run(ctx) {
   try {
-    return await elysiaTool({ ...ctx, command: "elytools", rawArgs: ctx.rawArgs ?? "" }, "elytools")
+    return await elysiaTool({ ...ctx, command: "elytools", rawArgs: "" }, "elytools")
   } catch (e) {
     const msg = "❌ " + String(e?.message || e).slice(0, 160)
     if (ctx.msg?.replyText) return ctx.msg.replyText(msg)

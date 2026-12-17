@@ -24,3 +24,12 @@
 3. `bash start.sh`
 
 Beberapa fitur canvas/fake lanjutan (ektp, fakecall, idcard, dll) sudah terdaftar di menu dan akan dibalas rich notice; backend canvas-nya dipoles bertahap.
+
+## Perbaikan Backend Maker (batch 1)
+Backend asli Elysia kini dipakai di Telegram (`modules/_elysia_backend.js`):
+- **32 text-effect ephoto360** (royaltext, glowingtext, neonglitch, galaxystyle, dll.) → hasil gambar asli, bukan teks emoji. Jika server ephoto down → fallback teks + peringatan.
+- **API canvas**: iqc, iqc2, musiccard, balogo, gura, boardingpass, juarabadminton, fakecall (android/ios), tiktokchat, fakeml, faketweet/fake-tweet, img2ios, fakeimgios.
+- Input gambar: kirim foto + caption, atau reply foto; avatar default = foto profil pengirim.
+- Error API kini tampil jelas (bukan kartu palsu).
+- Env opsional: `ZELAPI_KEY`, `THERESAV_KEY`, `OBSCURA_KEY`.
+Batch berikutnya: kartu canvas lokal (ektp, fakedev*, fakeff*, fakestory*, iqc*, card/badge).
