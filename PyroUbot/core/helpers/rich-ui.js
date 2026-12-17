@@ -545,9 +545,21 @@ function btnWidth(b) {
   return [...String(b?.text || '')].length + BTN_PAD
 }
 
+// Keyboard help (kategori / fitur) memakai formasi melingkar yang sudah disusun control-bot.js:
+// jangan di-reflow ulang; cukup rata-tengah tiap baris (lebar tombol mengikuti isi label).
+const RING_DATA = /^(ui:(cat|module):|ih:\d+:[cm]:)/
+
 function reflowBodyRows(keyboard = []) {
   if (!Array.isArray(keyboard) || !keyboard.length) return keyboard
   const isNav = (row) => row.length >= 2 && row.some((b) => NAV_LABEL.test(String(b.text || '').trim()))
+  const isRing = keyboard.some((row) => row.some((b) => RING_DATA.test(String(b.data || ''))))
+  if (isRing) {
+    return keyboard.map((row) => {
+      const copy = [...row]
+      if (!isNav(row) && row.length === 1) copy.align = 'center' // tunggal: menjorok & di tengah; pasangan: penuh
+      return copy
+    })
+  }
   const out = []
   let pool = []
   const flush = () => {
@@ -594,7 +606,7 @@ function toBodyButtonsHtml(keyboard) {
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       return `<tg-button ${attrs}>${label}</tg-button>`
     }).join('')
-    return `<tg-button-row>${cells}</tg-button-row>`
+    return `<tg-button-row${row.align === 'center' ? ' align="center"' : ''}>${cells}</tg-button-row>`
   }).join('')
 }
 

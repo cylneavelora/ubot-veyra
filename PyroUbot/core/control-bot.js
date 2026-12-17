@@ -45,8 +45,68 @@ import {
 } from './force-join.js'
 
 const HELP_PAGE_SIZE = 10
-// Beranda help: tiap halaman hanya 6 kategori, 1 tombol per baris (sisanya di halaman berikutnya)
-const HELP_CAT_PAGE_SIZE = 6
+// Layout tombol MELINGKAR (formasi cincin / oval). Profil baris per jumlah item:
+//   10 item -> 1-2-2-2-2-1, 9 -> 1-2-3-2-1, 8 -> 1-2-2-2-1, dst. (ujung sempit, tengah lebar)
+// Lebar tombol mengikuti panjang label (baris di-align center oleh rich-ui.js), jadi label
+// pendek = tombol pendek, label panjang = tombol panjang. Item yang labelnya paling pendek
+// ditaruh di baris paling ujung (atas/bawah), yang paling panjang di tengah -> siluet membulat.
+const RING_PROFILES = {
+  1: [1], 2: [2], 3: [1, 2], 4: [1, 2, 1], 5: [1, 2, 2], 6: [1, 2, 2, 1],
+  7: [1, 2, 3, 1], 8: [1, 2, 2, 2, 1], 9: [1, 2, 3, 2, 1], 10: [1, 2, 2, 2, 2, 1]
+}
+const RING_PAGE_SIZE = 10
+const HELP_CAT_PAGE_SIZE = RING_PAGE_SIZE
+const RING_KEEP_ORDER = String(process.env.RING_KEEP_ORDER || '').toLowerCase() !== 'false' // default: urutan asli (alfabet)
+const RING_SINGLE_MIN = Number(process.env.RING_SINGLE_MIN) || 24 // lebar minimum tombol tunggal (agar tampak menjorok ke dalam)
+
+// Label TIDAK dipotong / diganti. Tombol tunggal diberi spasi (figure space) kiri-kanan sampai
+// lebar minimum supaya tampil menjorok ke dalam seperti contoh; kalau label kepanjangan,
+// Telegram yang memotong tampilannya, teks aslinya tetap utuh.
+function ringLabel(text, single) {
+  const chars = [...String(text || '')]
+  if (!single || chars.length >= RING_SINGLE_MIN) return chars.join('')
+  const pad = '\u2007'.repeat(Math.ceil((RING_SINGLE_MIN - chars.length) / 2))
+  return `${pad}${chars.join('')}${pad}`
+}
+
+// labelOf(item) => string ; build(item, originalIndex, label) => button
+function ringRows(items, labelOf, build) {
+  const n = items.length
+  if (!n) return []
+  const profile = RING_PROFILES[Math.min(n, RING_PAGE_SIZE)] || RING_PROFILES[RING_PAGE_SIZE]
+  const entries = items.map((item, i) => ({ item, i, label: String(labelOf(item, i) || '') }))
+  // slot per baris; urutan pengisian: baris terluar dulu
+  const order = profile.map((_, r) => r)
+    .sort((x, y) => Math.abs(y - (profile.length - 1) / 2) - Math.abs(x - (profile.length - 1) / 2))
+  const rowsEntries = profile.map(() => [])
+  if (RING_KEEP_ORDER) {
+    let k = 0
+    profile.forEach((size, r) => { for (let c = 0; c < size && k < n; c++) rowsEntries[r].push(entries[k++]) })
+  } else {
+    const sorted = [...entries].sort((x, y) => [...x.label].length - [...y.label].length || x.i - y.i)
+    // baris ujung (1 tombol) -> label terpendek; baris tengah -> pasangkan panjang + pendek
+    // supaya total lebar tiap baris seimbang dan tidak ada label yang terpotong.
+    for (const r of order) {
+      if (profile[r] !== 1) continue
+      if (sorted.length) rowsEntries[r].push(sorted.shift())
+    }
+    for (const r of order) { // baris 3 tombol: ambil 3 label terpendek yang tersisa
+      if (profile[r] < 3) continue
+      for (let c = 0; c < profile[r] && sorted.length; c++) rowsEntries[r].push(sorted.shift())
+    }
+    for (const r of order) {
+      if (profile[r] !== 2) continue
+      for (let c = 0; c < 2 && sorted.length; c++) {
+        rowsEntries[r].push(c % 2 === 0 ? sorted.pop() : sorted.shift())
+      }
+    }
+    // dalam satu baris urutkan sesuai urutan asli supaya tetap alfabetis
+    rowsEntries.forEach((row) => row.sort((x, y) => x.i - y.i))
+  }
+  return rowsEntries.filter((r) => r.length).map((row) => {
+    return row.map((e) => build(e.item, e.i, ringLabel(e.label, row.length === 1)))
+  })
+}
 
 function normalizeCategoryName(value = '') {
   const raw = String(value || '').trim()
@@ -851,8 +911,8 @@ function homeKeyboard(ui, { online = false, saved = false, owner = false, hasAcc
 
   if (online) {
     rows.push([
-      ui.button('Userbot Saya', { callbackData: 'ubot:status', style: 'success', emoji: 'user' }),
-      ui.button('Restart', { callbackData: 'ubot:restart', style: 'primary', emoji: 'rocket' })
+      ui.button('Userbot Saya', { callbackData: 'ubot:status', style: 'primary', emoji: 'user' }),
+      ui.button('Restart', { callbackData: 'ubot:restart', style: 'success', emoji: 'rocket' })
     ])
     rows.push([
       ui.button('Hapus Userbot', { callbackData: 'ubot:delete', style: 'danger', emoji: 'cancel' })
@@ -882,7 +942,7 @@ function homeKeyboard(ui, { online = false, saved = false, owner = false, hasAcc
   }
   accessRow.push(ui.button('Beli Akses Ubot', {
     callbackData: 'ui:beli_akses',
-    style: 'success',
+    style: 'primary',
     emoji: 'shop'
   }))
   if (accessRow.length) rows.push(accessRow)
@@ -894,11 +954,11 @@ function homeKeyboard(ui, { online = false, saved = false, owner = false, hasAcc
 
   if (owner) {
     rows.push([
-      ui.button('List Userbot', { callbackData: 'ubot:list', style: 'success', emoji: 'group' }),
+      ui.button('List Userbot', { callbackData: 'ubot:list', style: 'primary', emoji: 'group' }),
       ui.button('Database', { callbackData: 'ui:dbstatus', style: 'primary', emoji: 'chart' })
     ])
     rows.push([
-      ui.button('ROLE USERBOT', { callbackData: 'ui:roles', style: 'primary', emoji: 'admin' }),
+      ui.button('ROLE USERBOT', { callbackData: 'ui:roles', style: 'success', emoji: 'admin' }),
       ui.button('Owner Panel', { callbackData: 'ui:owner_panel', style: 'danger', emoji: 'admin' })
     ])
   }
@@ -1042,11 +1102,51 @@ function startHelpRgb(ui, { inlineMessageId = '', chatId = 0, messageId = 0, own
     groupDelayMs: config.rgbGroupDelayMs || 3500,
     waveSteps: config.rgbWaveSteps,
     waveStepMs: config.rgbWaveStepMs,
-    maxCycles: config.rgbMaxCycles ?? 40
+    maxCycles: config.rgbMaxCycles ?? 40,
+    startDelayMs: config.rgbStartDelayMs || 3000 // diam 3 dtk lalu RGB otomatis
   })
   if (started) console.log(`[RGB] mulai ${inlineMessageId ? 'inline' : `chat=${chatId} msg=${messageId}`} owner=${ownerId}`)
   return started
 }
+
+/** RGB untuk tombol control bot (home / start notify). Saklar: CONTROL_RGB_BUTTONS. */
+function startControlRgb(ui, { inlineMessageId = '', chatId = 0, messageId = 0, ownerId = 0, html = '', markup, skipCredits = false, startDelayMs = 0 } = {}) {
+  if (!config.controlRgbButtons) return false
+  if (!markup?.inline_keyboard?.length) return false
+  if (!inlineMessageId && !(Number(chatId) && Number(messageId))) return false
+  const iconIds = config.rgbIcons ? rgbIconIds() : []
+  const delay = config.controlRgbDelayMs || 3000
+  const started = startRgbCycle({
+    ui,
+    chatId: Number(chatId) || 0,
+    messageId: Number(messageId) || 0,
+    inlineMessageId: String(inlineMessageId || ''),
+    ownerId: Number(ownerId) || 0,
+    html,
+    buildMarkup: (style, frame) => recolorMarkup(markup, style, frame, iconIds),
+    styles: config.rgbStyles?.length ? config.rgbStyles : ['primary', 'success', 'danger'],
+    delayMs: delay,
+    groupDelayMs: Math.max(delay, config.rgbGroupDelayMs || 3500),
+    waveSteps: config.rgbWaveSteps,
+    waveStepMs: config.rgbWaveStepMs,
+    maxCycles: config.rgbMaxCycles ?? 40,
+    skipCredits,
+    startDelayMs
+  })
+  if (started) console.log(`[CONTROL RGB] mulai chat=${chatId} msg=${messageId} delay=${delay}ms`)
+  return started
+}
+
+function extractMsgId(result) {
+  return Number(
+    result?.message_id ||
+    result?.messageId ||
+    result?.result?.message_id ||
+    result?.message?.message_id ||
+    0
+  )
+}
+
 
 
 function categoryHelpPage(
@@ -1144,7 +1244,7 @@ function categoryModulesPage(
   const cat = cats.find((c) => c.name.toLowerCase() === normalizeCategoryName(categoryName).toLowerCase())
     || { name: normalizeCategoryName(categoryName), modules: [], count: 0 }
 
-  const MOD_PAGE_SIZE = 12
+  const MOD_PAGE_SIZE = RING_PAGE_SIZE
   const totalPages = Math.max(1, Math.ceil(cat.modules.length / MOD_PAGE_SIZE))
   const safePage = Math.max(0, Math.min(Number(page) || 0, totalPages - 1))
   const start = safePage * MOD_PAGE_SIZE
@@ -1197,18 +1297,16 @@ function categoryHelpKeyboard(ui, registry, page = 0, forceStyle = null, frame =
   const navPrimary = forceStyle || 'primary'
   const navSuccess = forceStyle || 'success'
 
-  // 1 kategori per baris (maks 6 per halaman)
-  for (let j = 0; j < data.current.length; j++) {
-    const cat = data.current[j]
-    const label = `${String(cat.name).slice(0, 28)}${cat.count ? ` (${cat.count})` : ''}`
+  // Layout melingkar 1-2-2-2-2-1 (10 kategori per halaman)
+  rows.push(...ringRows(data.current, (cat) => `${cat.name}${cat.count ? ` (${cat.count})` : ''}`, (cat, j, label) => {
     // encode category index in callback for stability
     const catIdx = data.start + j
-    rows.push([ui.button(label, {
+    return ui.button(label, {
       callbackData: `ui:cat:${catIdx}:0`,
       style: catStyle,
       emoji: rgbIcon(helpButtonEmoji({ category: cat.name, title: cat.name }, catIdx), frame, j)
-    })])
-  }
+    })
+  }))
 
   rows.push([
     ui.button('‹', {
@@ -1245,21 +1343,16 @@ function categoryModulesKeyboard(ui, registry, categoryName, page = 0, forceStyl
   const navPrimary = forceStyle || 'primary'
   const navSuccess = forceStyle || 'success'
 
-  for (let i = 0; i < data.current.length; i += 2) {
-    const row = []
-    for (let j = i; j < Math.min(i + 2, data.current.length); j++) {
-      const mod = data.current[j]
-      // find absolute module index in registry
-      const allMods = registry.modules()
-      const absIdx = allMods.findIndex((m) => m.key === mod.key || m.name === mod.name)
-      row.push(ui.button(String(mod.title || mod.name || 'Module').slice(0, 22), {
-        callbackData: `ui:module:${absIdx >= 0 ? absIdx : 0}:${Math.max(0, catIdx)}:${Math.max(0, data.page)}`,
-        style: modStyle,
-        emoji: rgbIcon(helpButtonEmoji(mod, i + j), frame, j)
-      }))
-    }
-    rows.push(row)
-  }
+  const allMods = registry.modules()
+  rows.push(...ringRows(data.current, (mod) => String(mod.title || mod.name || 'Module'), (mod, j, label) => {
+    // find absolute module index in registry
+    const absIdx = allMods.findIndex((m) => m.key === mod.key || m.name === mod.name)
+    return ui.button(label, {
+      callbackData: `ui:module:${absIdx >= 0 ? absIdx : 0}:${Math.max(0, catIdx)}:${Math.max(0, data.page)}`,
+      style: modStyle,
+      emoji: rgbIcon(helpButtonEmoji(mod, j), frame, j)
+    })
+  }))
 
   rows.push([
     ui.button('‹', {
@@ -1792,17 +1885,15 @@ function inlineHelpKeyboard(
   const current = cats.slice(start, start + CAT_PAGE_SIZE)
   const rows = []
 
-  // 1 kategori per baris (maks 6 per halaman)
-  for (let j = 0; j < current.length; j++) {
-    const cat = current[j]
+  // Layout melingkar 1-2-2-2-2-1 (10 kategori per halaman)
+  rows.push(...ringRows(current, (cat) => `${cat.name}${cat.count ? ` (${cat.count})` : ''}`, (cat, j, label) => {
     const catIdx = start + j
-    const label = `${String(cat.name).slice(0, 28)}${cat.count ? ` (${cat.count})` : ''}`
-    rows.push([ui.button(label, {
+    return ui.button(label, {
       callbackData: `ih:${ownerId}:c:${catIdx}:0`,
       style: 'primary',
       emoji: helpButtonEmoji({ category: cat.name, title: cat.name }, catIdx)
-    })])
-  }
+    })
+  }))
 
   const prevPage = safePage > 0 ? safePage - 1 : safePage
   const nextPage = safePage < totalPages - 1 ? safePage + 1 : safePage
@@ -1839,7 +1930,7 @@ function inlineHelpKeyboard(
 function inlineCategoryModulesKeyboard(ui, registry, ownerId, catIndex, page = 0) {
   const cats = groupModulesByCategory(registry)
   const cat = cats[catIndex] || { name: 'Lainnya', modules: [], count: 0 }
-  const MOD_PAGE_SIZE = 12
+  const MOD_PAGE_SIZE = RING_PAGE_SIZE
   const totalPages = Math.max(1, Math.ceil(cat.modules.length / MOD_PAGE_SIZE))
   const safePage = Math.max(0, Math.min(Number(page) || 0, totalPages - 1))
   const start = safePage * MOD_PAGE_SIZE
@@ -1847,19 +1938,14 @@ function inlineCategoryModulesKeyboard(ui, registry, ownerId, catIndex, page = 0
   const allMods = registry.modules()
   const rows = []
 
-  for (let i = 0; i < current.length; i += 2) {
-    const row = []
-    for (let j = i; j < Math.min(i + 2, current.length); j++) {
-      const mod = current[j]
-      const absIdx = allMods.findIndex((m) => m.key === mod.key || m.name === mod.name)
-      row.push(ui.button(String(mod.title || mod.name || 'Module').slice(0, 22), {
-        callbackData: `ih:${ownerId}:m:${absIdx >= 0 ? absIdx : 0}:${catIndex}:${safePage}`,
-        style: 'primary',
-        emoji: helpButtonEmoji(mod, i + j)
-      }))
-    }
-    rows.push(row)
-  }
+  rows.push(...ringRows(current, (mod) => String(mod.title || mod.name || 'Module'), (mod, j, label) => {
+    const absIdx = allMods.findIndex((m) => m.key === mod.key || m.name === mod.name)
+    return ui.button(label, {
+      callbackData: `ih:${ownerId}:m:${absIdx >= 0 ? absIdx : 0}:${catIndex}:${safePage}`,
+      style: 'primary',
+      emoji: helpButtonEmoji(mod, j)
+    })
+  }))
 
   rows.push([
     ui.button('‹', {
@@ -2702,46 +2788,148 @@ export function createControlBot(manager, registry, access) {
     const id = Number(from?.id || 0)
     if (!id) return false
 
-    const username = String(from?.username || '')
+    const username = String(from?.username || '').replace(/^@/, '')
     const fullName = [from?.first_name, from?.last_name]
       .filter(Boolean)
-      .join(' ') || '-'
+      .join(' ')
+      .trim() || '-'
     const row = savedInfo?.row || {}
     const active = manager?.has?.(id) === true
-    const profileButton = username
-      ? {
-          inline_keyboard: [[
-            ui.button('BUKA PROFILE', {
-              url: `https://t.me/${username}`,
-              style: 'primary',
-              emoji: 'user'
-            })
-          ]]
-        }
-      : undefined
+    const isNew = Boolean(savedInfo?.isNew)
+    const startCount = Number(row?.startCount || 1)
+    const totalSub = Number(savedInfo?.total || 0)
+    const lang = String(from?.language_code || '-').toUpperCase()
+    const premiumLabel = from?.is_premium ? 'YES' : 'NO'
+    const botLabel = String(config.botName || process.env.__UBOT_BRAND_NAME || 'Userbot')
+
+    // Target: link/@username/id → channel. Kosong = owner.
+    const resolveNotifyChat = (raw) => {
+      const s = String(raw || '').trim()
+      if (!s) return null
+      if (/^-?\d+$/.test(s)) {
+        const n = Number(s)
+        return Number.isFinite(n) && n !== 0 ? n : null
+      }
+      let m = s.match(/^(?:https?:\/\/)?(?:t\.me|telegram\.me)\/(?:s\/)?([A-Za-z0-9_]{4,})\/?$/i)
+      if (m) return `@${m[1]}`
+      m = s.match(/^@?([A-Za-z0-9_]{4,})$/)
+      if (m) return `@${m[1]}`
+      return null
+    }
+    const notifyChat = resolveNotifyChat(config.startNotifyChat)
+      || resolveNotifyChat(config.logsMakerUbot)
+      || ROOT_OWNER_ID
+
+    const thumbRaw = String(config.startNotifyThumb || '').trim()
+    const thumbOk = /^https?:\/\/.+/i.test(thumbRaw)
+    const thumbBlock = thumbOk
+      ? `<figure><img src="${ui.esc(thumbRaw)}"/><figcaption>${premiumEmoji('status')} ${ui.esc(botLabel)} • Start Alert</figcaption></figure>`
+      : ''
+
+    const botUsername = String(bot?.botInfo?.username || '').replace(/^@/, '')
+    const ubotUrl = String(config.ubotLink || '').trim()
+      || (botUsername ? `https://t.me/${botUsername}` : '')
+    const channelUrl = String(config.channelUrl || '').trim()
+    const ownerUser = String(config.ownerUsername || '').replace(/^@/, '')
+    const ownerUrl = ownerUser
+      ? `https://t.me/${ownerUser}`
+      : String(config.developerUrl || '').trim()
+
+    const btnRows = []
+    const topRow = []
+    if (ubotUrl) {
+      topRow.push(ui.button('LINK UBOT', { url: ubotUrl, style: 'success', emoji: 'rocket' }))
+    }
+    if (channelUrl) {
+      topRow.push(ui.button('INFO CHANNEL', { url: channelUrl, style: 'primary', emoji: 'group' }))
+    }
+    if (topRow.length) btnRows.push(topRow)
+
+    const bottomRow = []
+    if (ownerUrl) {
+      bottomRow.push(ui.button('INFO OWNER', { url: ownerUrl, style: 'primary', emoji: 'admin' }))
+    }
+    if (username) {
+      bottomRow.push(ui.button('BUKA PROFILE', { url: `https://t.me/${username}`, style: 'primary', emoji: 'user' }))
+    }
+    if (bottomRow.length) btnRows.push(bottomRow)
+
+    const replyMarkup = btnRows.length ? { inline_keyboard: btnRows } : undefined
+    const statusEmoji = isNew ? 'sparkle' : 'refresh'
+    const statusText = isNew ? 'USER BARU' : 'USER KEMBALI'
+    const ubotState = active ? 'ONLINE' : 'OFFLINE'
 
     const html = `
-<h2>${premiumEmoji('status')} USER START CONTROL BOT</h2>
+${thumbBlock}
+<h2>${premiumEmoji(statusEmoji)} ${statusText} START ${ui.esc(botLabel)}</h2>
 <table bordered striped>
 <tr><th>${premiumEmoji('user')} Nama</th><td><b>${ui.esc(fullName)}</b></td></tr>
-<tr><th>${premiumEmoji('tag')} Username</th><td>${username ? `<b>@${ui.esc(username)}</b>` : '<b>-</b>'}</td></tr>
+<tr><th>${premiumEmoji('tag')} Username</th><td>${username ? `<b>@${ui.esc(username)}</b>` : '<b>—</b>'}</td></tr>
 <tr><th>${premiumEmoji('id')} User ID</th><td><code>${id}</code></td></tr>
-<tr><th>${premiumEmoji('star')} Premium</th><td><b>${from?.is_premium ? 'YES' : 'NO / UNKNOWN'}</b></td></tr>
-<tr><th>${premiumEmoji('info')} Language</th><td><code>${ui.esc(from?.language_code || '-')}</code></td></tr>
-<tr><th>${premiumEmoji('status')} Userbot</th><td><b>${active ? 'ONLINE' : 'BELUM ONLINE'}</b></td></tr>
-<tr><th>${premiumEmoji('refresh')} Start Ke</th><td><b>${Number(row?.startCount || 1)}</b></td></tr>
-<tr><th>${premiumEmoji('group')} Total Subscriber</th><td><b>${Number(savedInfo?.total || 0)}</b></td></tr>
-<tr><th>${premiumEmoji('check')} Status</th><td><b>${savedInfo?.isNew ? 'USER BARU' : 'USER KEMBALI'}</b></td></tr>
+<tr><th>${premiumEmoji('star')} Premium</th><td><b>${premiumLabel}</b></td></tr>
+<tr><th>${premiumEmoji('info')} Bahasa</th><td><code>${ui.esc(lang)}</code></td></tr>
+<tr><th>${premiumEmoji('status')} Userbot</th><td><b>${ubotState}</b></td></tr>
+<tr><th>${premiumEmoji('refresh')} Start Ke</th><td><b>#${startCount}</b></td></tr>
+<tr><th>${premiumEmoji('group')} Subscriber</th><td><b>${totalSub}</b></td></tr>
 </table>
-<blockquote>${premiumEmoji('sparkle')} ID ini tersimpan untuk broadcast owner dan notifikasi update module.</blockquote>`
+<blockquote>${premiumEmoji('check')} Tersimpan untuk broadcast & update module • ${ui.esc(botLabel)}</blockquote>`.trim()
 
-    try {
-      await ui.sendRich(ROOT_OWNER_ID, html, { replyMarkup: profileButton })
-      return true
-    } catch (error) {
-      console.warn(`[START OWNER NOTIFY] user=${id}: ${error?.message || error}`)
-      return false
+    const targets = new Set(
+      [notifyChat, ROOT_OWNER_ID].filter((x) => {
+        if (x == null || x === '' || x === 0) return false
+        if (typeof x === 'number') return Number.isFinite(x) && x !== 0
+        if (typeof x === 'string') return /^@?[A-Za-z0-9_]{4,}$/.test(x) || /^-?\d+$/.test(x)
+        return false
+      })
+    )
+    let ok = false
+    for (const chatId of targets) {
+      try {
+        const sent = await ui.sendRich(chatId, html, {
+          replyMarkup,
+          skipCredits: true,
+          disableWebPagePreview: true
+        })
+        ok = true
+        try {
+          const mid = extractMsgId(sent)
+          if (mid && replyMarkup) {
+            startControlRgb(ui, {
+              chatId: typeof chatId === 'number' ? chatId : 0,
+              messageId: mid,
+              ownerId: ROOT_OWNER_ID,
+              html,
+              markup: replyMarkup,
+              skipCredits: true,   // sama dengan sendRich(skipCredits) -> edit konsisten
+              startDelayMs: 1500   // langsung RGB otomatis, tanpa perlu tombol dipencet
+            })
+          }
+        } catch (rgbErr) {
+          console.warn(`[START NOTIFY RGB] chat=${chatId}: ${rgbErr?.message || rgbErr}`)
+        }
+      } catch (error) {
+        console.warn(`[START NOTIFY] chat=${chatId} user=${id}: ${error?.message || error}`)
+        try {
+          const plain = [
+            `${isNew ? '✨' : '🔄'} ${statusText} START ${botLabel}`,
+            `👤 ${fullName}`,
+            `🏷️ ${username ? '@' + username : '—'}`,
+            `🆔 ${id}`,
+            `⭐ Premium: ${premiumLabel}`,
+            `⚡️ Userbot: ${ubotState}`,
+            `🔄 Start #${startCount} • 👥 ${totalSub}`
+          ].join('\n')
+          await bot.api.sendMessage(chatId, plain, {
+            reply_markup: replyMarkup,
+            link_preview_options: { is_disabled: true }
+          })
+          ok = true
+        } catch (e2) {
+          console.warn(`[START NOTIFY FALLBACK] chat=${chatId}: ${e2?.message || e2}`)
+        }
+      }
     }
+    return ok
   }
 
   function moduleUpdateHtml(diff = {}) {
@@ -3261,17 +3449,34 @@ ${body ? `<h3>${premiumEmoji('module')} DETAIL</h3><table bordered striped>${bod
       await ctx.answerCallbackQuery({ text: 'Chat tidak tersedia.', show_alert: true }).catch(() => {})
       return
     }
-    return ui.live(homeChatId, html, {
+    const homeMarkup = homeKeyboard(ui, {
+      online,
+      saved,
+      owner: ownerOnly(ctx, access),
+      hasAccess,
+      canClaimTrial
+    })
+    stopAllRgbForChat(homeChatId)
+    const homeRes = await ui.live(homeChatId, html, {
       chatType: ctx.chat?.type || ctx.callbackQuery?.message?.chat?.type || 'private',
-      replyMarkup: homeKeyboard(ui, {
-        online,
-        saved,
-        owner: ownerOnly(ctx, access),
-        hasAccess,
-        canClaimTrial
-      }),
+      replyMarkup: homeMarkup,
       thinkingText: 'Memuat akun & userbot...'
     })
+    try {
+      const mid = extractMsgId(homeRes)
+      if (mid) {
+        startControlRgb(ui, {
+          chatId: homeChatId,
+          messageId: mid,
+          ownerId: Number(ctx.from?.id || viewerId || 0),
+          html,
+          markup: homeMarkup
+        })
+      }
+    } catch (e) {
+      console.warn('[CONTROL RGB home]', e?.message || e)
+    }
+    return homeRes
   }
 
 
@@ -3320,7 +3525,8 @@ ${body ? `<h3>${premiumEmoji('module')} DETAIL</h3><table bordered striped>${bod
           groupDelayMs: config.rgbGroupDelayMs || 3500,
           waveSteps: config.rgbWaveSteps,
           waveStepMs: config.rgbWaveStepMs,
-          maxCycles: config.rgbMaxCycles ?? 40
+          maxCycles: config.rgbMaxCycles ?? 40,
+          startDelayMs: config.rgbStartDelayMs || 3000
         })
       }
 
@@ -3722,7 +3928,7 @@ ${body ? `<h3>${premiumEmoji('module')} DETAIL</h3><table bordered striped>${bod
         const merchant = pendingEntry.merchant || 'Merchant'
         const mode = pendingEntry.mode || 'QRIS'
         const data = pendingEntry.data || {}
-        const botName = pendingEntry.botName || config.botName || 'Celine'
+        const botName = pendingEntry.botName || config.botName || process.env.__UBOT_BRAND_NAME || 'Userbot'
 
         // Scratch-upload foto ke chat PRIVATE pemanggil inline (query.from.id)
         // Sama pola Celine — TIDAK ke chat grup / owner terpisah.
@@ -3977,7 +4183,7 @@ ${payLines.join('\n')}
 
         const idTitle = idEntry.title || 'Info User'
         const idCredits = process.env.WATERMARK_OFF === '1' ? '' : String(
-          process.env.CREDITS_TEXT || process.env.WATERMARK_TEXT || 'Userbot by @celineveyra'
+          process.env.__UBOT_BRAND_CREDITS || process.env.CREDITS_TEXT || process.env.WATERMARK_TEXT || (`userbot by: ${config.botName || process.env.USERBOT_NAME || 'Userbot'}`)
         ).trim()
         const idCell = (text, header = false) => ({
           align: 'left',

@@ -10,12 +10,13 @@ import { randomUUID } from 'node:crypto'
 import { createRichPayload, deleteRichPayload } from '../core/rich-bridge.js'
 import { InputMedia } from '@mtcute/node'
 import { premiumEmoji } from '../core/helpers/rich-ui.js'
+import { config } from '../config.js'
 import { spawn } from 'node:child_process'
 import os from 'node:os'
 import { lookup } from 'node:dns/promises'
 import net from 'node:net'
 
-export const meta = { title: 'AutoAI Private Rich & Forward', category: 'AI', description: 'AutoAI multi-model dari .env untuk DM, VOICE Nahida atau TEXT, aturan owner diteruskan dari Saved Messages.', emoji: 'sparkle', usage: '{prefix}autoai on|off|status|clear; {prefix}celine ...' }
+export const meta = { title: 'AutoAI Private Rich & Forward', category: 'AI', description: 'AutoAI multi-model dari .env untuk DM, VOICE Nahida atau TEXT, aturan owner diteruskan dari Saved Messages.', emoji: 'sparkle', usage: '{prefix}autoai on|off|status|clear; {prefix}<nama-ubot> ...' }
 const DIR = path.resolve(process.cwd(), 'data')
 const MEDIA_DIR = path.join(DIR, 'celine-autoai-media')
 const SETTINGS = path.join(DIR, 'autoai-settings.json')
@@ -61,7 +62,9 @@ const norm = x => String(x ?? '').trim()
 const low = x => norm(x).toLocaleLowerCase('id-ID')
 const safeErr = err => norm(err?.message || err).replace(/sk-[\w-]+/g, '[KEY]').replace(/https?:\/\/\S+/g, '[ENDPOINT]').slice(0, 140)
 const short = (s, n = 55) => norm(s).slice(0, n)
-const ownerName = self => short(self?.displayName || [self?.firstName, self?.lastName].filter(Boolean).join(' ') || self?.username || 'Celine', 44)
+const brandName = () => String(config?.botName || process.env.__UBOT_BRAND_NAME || process.env.USERBOT_NAME || 'Userbot').trim() || 'Userbot'
+const brandCmd = () => brandName().toLowerCase().replace(/[^a-z0-9_]/g, '') || 'ubot'
+const ownerName = self => short(self?.displayName || [self?.firstName, self?.lastName].filter(Boolean).join(' ') || self?.username || brandName(), 44)
 const ownerId = self => String(self?.id || '')
 const kfor = (self, chat) => ownerId(self) + ':' + String(chat)
 const today = () => Date.now()
@@ -430,7 +433,7 @@ function ruleSavedAckMarkup(self, rule) {
   return [
     `<p>${premiumEmoji('check')} <b>Siap, Kak!</b> Aku <b>${display}</b>, sudah kusimpan ${subject}.</p>`,
     `<p>Aku akan mengingat instruksi tentang <b>${topic}</b>. Kalau nanti ada yang meminta topik itu lewat chat pribadi, aku akan meneruskan pesan yang tadi Kakak pilih.</p>`,
-    `<blockquote><i>Kalau mau dibatalkan, cukup balas pesan ini dengan “celine gak jadi, hapus ini”.</i>\n<code>ID aturan: ${code}</code></blockquote>`
+    `<blockquote><i>Kalau mau dibatalkan, cukup balas pesan ini dengan “${brandCmd()} gak jadi, hapus ini”.</i>\n<code>ID aturan: ${code}</code></blockquote>`
   ].join('\n')
 }
 function ruleSavedAckBasicHtml(html) {
@@ -712,7 +715,7 @@ const synonyms = new Map([['qris','qr'],['barcode','qr'],['kodeqr','qr'],['price
 function normalizedTerms(s) { return [...new Set(tokens(s).filter(t=> !stop.has(t)).map(t => synonyms.get(t) || t))] }
 function parseRuleInstruction(t) {
   // Supported: "celine kalau ada orang minta list harga userbot kirim ini" (reply to content)
-  const x = norm(t).replace(/^\.?meymell\b\s*/i, '')
+  const x = norm(t).replace(new RegExp('^\\.?(?:' + brandCmd() + '|meymell|meyemll|celine)\\b\\s*', 'i'), '')
   if (!/\b(kalau|jika)\b/i.test(x)) return null
   const m = x.match(/(?:kalau|jika)\s+(?:ada\s+)?(?:orang|user|pengguna|seseorang)?\s*(?:yang\s+)?(?:minta|nanya|nyari|cari|bertanya|tanya|butuh|pengen|meminta|menanyakan)?\s*(.+?)(?:\s+(?:tolong\s+)?(?:kirim|kasih|berikan|balas|jawab|send)\b.*)?$/i)
   if (!m) return null
@@ -904,13 +907,13 @@ async function handleOwner(ctx) {
   const data = await readState()
   data.rules[own] ||= []
   if (!full || cmd === 'help') return plain(ctx,
-    'Reply pesan lalu: celine kalau ada orang minta QR kirim ini\n'+
-    'Hapus: celine gak jadi yang tadi hapus saja (reply pesan tadi), celine hapus harga, atau .celine del ID\n'+
-    'Lihat: .celine rules | Hapus semua: .celine clear')
+    `Reply pesan lalu: ${brandCmd()} kalau ada orang minta QR kirim ini\n`+
+    `Hapus: ${brandCmd()} gak jadi yang tadi hapus saja (reply pesan tadi), ${brandCmd()} hapus harga, atau .${brandCmd()} del ID\n`+
+    `Lihat: .${brandCmd()} rules | Hapus semua: .${brandCmd()} clear`)
   if (cmd === 'rules') return plain(ctx, data.rules[own].length ? 'Aturan aktif:\n'+data.rules[own].map(r=> `${r.id.slice(0,8)} — ${r.phrase}${r.archive ? ' [forward]' : r.media ? ' [media]' : ''}`).join('\n') : 'Belum ada aturan.')
   if (cmd === 'clear') {
     // Menghindari penghapusan total tak sengaja; butuh token konfirmasi eksplisit.
-    if (low(full)!=='clear konfirmasi') return plain(ctx,'Hapus SEMUA aturan? Ketik .celine clear konfirmasi (tidak menghapus sesi chat).')
+    if (low(full)!=='clear konfirmasi') return plain(ctx,`Hapus SEMUA aturan? Ketik .${brandCmd()} clear konfirmasi (tidak menghapus sesi chat).`)
     const previous=[...data.rules[own]]
     data.rules[own]=[]; await persist()
     for(const r of previous) { await clearArchived(client,r);if(r.media?.filename) await fs.rm(path.join(MEDIA_DIR,path.basename(r.media.filename)),{force:true}).catch(()=>{}) }
@@ -919,12 +922,12 @@ async function handleOwner(ctx) {
   const replied = await client.getReplyTo(msg).catch(()=>null)
   if (cmd === 'del' || isDeleteRequest(full)) {
     const target = chooseDeleteRule(cmd==='del' ? full : full, data.rules[own], ctx, replied)
-    if (!target) return plain(ctx,'Aturan mana yang mau dihapus? Reply pesan sumber/instruksi sebelumnya atau ketik .meymell del ID.\nLihat ID: .meymell rules')
+    if (!target) return plain(ctx,`Aturan mana yang mau dihapus? Reply pesan sumber/instruksi sebelumnya atau ketik .${brandCmd()} del ID.\nLihat ID: .${brandCmd()} rules`)
     await removeStoredRule(client,own,target)
     return plain(ctx,'Aturan berhasil dihapus: '+target.phrase)
   }
   const parsed = parseRuleInstruction(full)
-  if (!parsed) return plain(ctx,'Contoh: reply pesan asli, lalu celine kalau ada orang minta list harga kirim ini')
+  if (!parsed) return plain(ctx,`Contoh: reply pesan asli, lalu ${brandCmd()} kalau ada orang minta list harga kirim ini`)
   if (data.rules[own].length>=MAX_RULES) return plain(ctx,'Maksimal 50 aturan. Hapus aturan lama terlebih dahulu.')
   let messages
   try {messages=await getReplyGroup(client,msg)}
@@ -1062,7 +1065,7 @@ export default function register({registry}) {
         {text:'📝 VERSI TEXT',callback_data:`aa8:${own}:${token}:m:t`}
       ]]}
       if (ctx.manager?._sendInlineBotResult && ctx.manager.controlBotUsername) {
-        const key=createRichPayload(own,{html:'<p><b>AutoAI • Pengaturan 1/2</b></p><p>Pilih VOICE Nahida atau TEXT Rich. Setelah ini pilih kapan AutoAI aktif.</p>',title:'AutoAI Celine',replyMarkup:markup})
+        const key=createRichPayload(own,{html:'<p><b>AutoAI • Pengaturan 1/2</b></p><p>Pilih VOICE Nahida atau TEXT Rich. Setelah ini pilih kapan AutoAI aktif.</p>',title:'AutoAI ' + brandName(),replyMarkup:markup})
         try { await ctx.manager._sendInlineBotResult(ctx.client,ctx.msg,`ubrich:${key}`,{replyToMessageId:ctx.msg.id}); return }
         catch(e) {console.warn('[AUTOAI V8] Panel inline fallback',safeErr(e))}
         finally {deleteRichPayload(key)}
@@ -1095,9 +1098,13 @@ export default function register({registry}) {
 Mode: ${pref.mode==='voice'?'VOICE NAHIDA':'TEXT RICH'}
 Jadwal: ${pref.presence==='always'?'24 JAM':pref.presence==='offline'||pref.presence==='auto'?'SAAT OFFLINE (estimasi idle '+Math.round((await liveConfig()).idleMs/60000)+' menit)':pref.presence||'offline'}\nKonteks tersimpan: ${Object.keys(st.chats).filter(k=>k.startsWith(own+':')).length} percakapan (maks 90 hari)\nAturan owner: ${(st.rules[own]||[]).length}\nModel aktif: ${(await liveConfig()).models.join(' → ') || 'BELUM DISET DI .env'}
 Kecepatan voice: ${(await liveConfig()).voiceSpeed.toFixed(2)}×\nBatas percobaan Nahida: ${(await liveConfig()).ttsMaxChars} karakter (lebih panjang → TEXT otomatis)\nPrivasi: pesan DM dikirim ke API AI jika aktif.`) }
-    return plain(ctx,'Perintah: .autoai on (pilih VOICE/TEXT lalu OFFLINE/24 JAM) | voice offline | text always | offline | always | off | status | clear | away | available | auto\nOff tidak menghapus memori. Aturan owner: .meymell rules | .meymell del ID\nAutoAI hanya DM; tidak aktif di grup.')
+    return plain(ctx,`Perintah: .autoai on (pilih VOICE/TEXT lalu OFFLINE/24 JAM) | voice offline | text always | offline | always | off | status | clear | away | available | auto\nOff tidak menghapus memori. Aturan owner: .${brandCmd()} rules | .${brandCmd()} del ID\nAutoAI hanya DM; tidak aktif di grup.`)
   },{category:'AI',primary:'autoai'})
-  if (!registry.get('celine')) registry.register(['celine','meyemll'], handleOwner, {category:'AI',primary:'celine'})
+  const _bn = brandCmd()
+  const ownerAliases = [...new Set([_bn, 'celine', 'meymell', 'meyemll'].filter(Boolean))]
+  if (!registry.get(_bn) && !registry.get('celine')) {
+    registry.register(ownerAliases, handleOwner, {category:'AI', primary: _bn})
+  }
   registry.onIncoming(incoming,{name:'Celine AutoAI V15 Normal AI + Voice fallback TEXT',privateOnly:true})
 }
 export const _test = { splitTextMessages, voiceSuitability, cleanVoiceText, parseDotEnv, liveConfig, isLimitStatus, alertOwner, runAI, callModel, splitSpeech, encodeVoice, deliverWithFallback, aiPool, voicePool, mutatePrefs, startSelection, selectAutoAiStep, getNahida, sendVoiceAnswer, setMode, setPresence, isOwnerAvailable, readPrefs, sendAnswer, ruleSavedAckMarkup, ruleSavedAckBasicHtml, sendRuleSavedAck, inDM, parseRuleInstruction, normalizedTerms, matchRule, inlineRich, basicHtml, sendFormatted, dedup, setEnabled, readState, incoming, handleOwner, archiveOriginal, fetchArchived, ruleSend, chooseDeleteRule, isDeleteRequest }

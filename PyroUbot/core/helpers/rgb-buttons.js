@@ -113,7 +113,9 @@ export function startRgbCycle({
   maxCycles = 40,
   minDelayMs = 1500, // batas bawah anti-flood (tes boleh menurunkan)
   waveSteps = 1,     // >=2 → warna berganti bertahap atas→bawah (efek gelombang), 1 = serempak
-  waveStepMs = 350   // jeda antar langkah gelombang
+  waveStepMs = 350,  // jeda antar langkah gelombang
+  startDelayMs = 0,  // jeda sebelum warna pertama berganti (0 = pakai gap). Help: 3000
+  skipCredits = false // true = jangan tambah credits saat edit (samakan dengan pesan asli)
 } = {}) {
   if (!ui || typeof ui.editRich !== 'function') return false
   if (typeof buildMarkup !== 'function') return false
@@ -159,6 +161,7 @@ export function startRgbCycle({
     html,
     replyMarkup: markup,
     retries: 0,
+    skipCredits,
     inPlace: true,       // JANGAN kirim pesan baru di grup
     noDowngrade: true,   // JANGAN turunkan rich -> teks polos kalau gagal
     bodyOnly: true       // JANGAN jatuh ke keyboard kotak terpisah dari teks rich
@@ -256,8 +259,10 @@ export function startRgbCycle({
     schedule(nextGap)
   }
 
-  // Perubahan pertama setelah delay (pesan awal sudah punya style sendiri)
-  schedule(gap)
+  // Perubahan pertama setelah delay (pesan awal sudah punya style sendiri).
+  // startDelayMs (mis. 3000) = diam 3 dtk lalu RGB jalan sendiri, tanpa perlu tombol ditekan.
+  const firstDelay = Number(startDelayMs) > 0 ? Math.max(1000, Number(startDelayMs)) : gap
+  schedule(firstDelay)
   return true
 }
 

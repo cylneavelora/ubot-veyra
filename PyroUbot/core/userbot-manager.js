@@ -935,8 +935,11 @@ _helpFallbackText(prefix = '.') {
         const brandText = String(
           process.env.GUEST_TRIGGER_EDIT ||
           config.guestTriggerEdit ||
-          'Userbot by: @celineveyra'
-        ).trim() || 'Userbot by: @celineveyra'
+          process.env.__UBOT_BRAND_CREDITS ||
+          (process.env.__UBOT_BRAND_NAME || process.env.USERBOT_NAME
+            ? `userbot by: ${process.env.__UBOT_BRAND_NAME || process.env.USERBOT_NAME}`
+            : 'userbot by: Userbot')
+        ).trim() || String(process.env.__UBOT_BRAND_CREDITS || 'userbot by: Userbot')
 
         const liveStillGb = async () => {
           if (!id || !chatId) return false
@@ -1386,7 +1389,22 @@ _helpFallbackText(prefix = '.') {
 
     // 2) Inline result dari control bot
     try {
-      await this._sendInlineBotResult(client, msg, 'ubhelp:0')
+      const sentHelp = await this._sendInlineBotResult(client, msg, 'ubhelp:0')
+      // Auto-RGB: tanpa perlu tombol dipencet. Userbot "menekan" tombol help miliknya sendiri
+      // (self-click) -> control bot menerima inline_message_id lalu memulai animasi RGB
+      // (diam 3 dtk dulu, lalu RGB jalan sendiri). Ikut jalan walau Inline Feedback mati.
+      if (config.rgbButtons && sentHelp?.peer && Number(sentHelp?.messageId || 0) > 0) {
+        setTimeout(() => {
+          try {
+            Promise.resolve(client.call({
+              _: 'messages.getBotCallbackAnswer',
+              peer: sentHelp.peer,
+              msgId: Number(sentHelp.messageId),
+              data: new TextEncoder().encode(`ih:${userId}:h:0`)
+            })).catch(() => {})
+          } catch (_) {}
+        }, 1200)
+      }
       return true
     } catch (error) {
       console.warn(`[HELP ROUTE] INLINE FAIL user=${userId} chat=${msg.chat.id}: ${reconnectErrorText(error)}`)

@@ -187,7 +187,7 @@ export function usageGuideHtml(opts = {}) {
   const tip = opts.tip
     ? String(opts.tip)
     : ''
-  const brand = String(opts.brand || process.env.WATERMARK_TEXT || process.env.CREDITS_TEXT || 'Userbot by @celineveyra')
+  const brand = String(opts.brand || process.env.__UBOT_BRAND_CREDITS || process.env.CREDITS_TEXT || process.env.WATERMARK_TEXT || (process.env.__UBOT_BRAND_NAME || process.env.USERBOT_NAME ? `userbot by: ${process.env.__UBOT_BRAND_NAME || process.env.USERBOT_NAME}` : 'userbot by: Userbot'))
 
   return `
 <h2>${premiumEmoji('gear')} Cara Pakai .${escapeHtml(command || title)}</h2>

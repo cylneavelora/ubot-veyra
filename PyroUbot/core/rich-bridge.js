@@ -12,12 +12,18 @@ function cleanup() {
 }
 
 function creditsText() {
+  // Selalu ikut brand dari USERBOT_NAME (diset di config.js). Tidak hardcode celine/meymel.
+  const brand = String(process.env.__UBOT_BRAND_NAME || process.env.USERBOT_NAME || '').trim()
+  const owner = String(process.env.OWNER_USERNAME || '').replace(/^@/, '').trim()
+  const auto = owner ? `userbot by: @${owner}` : (brand ? `userbot by: ${brand}` : 'userbot by: Userbot')
   const raw = String(
+    process.env.__UBOT_BRAND_CREDITS ||
     process.env.CREDITS_TEXT ||
     process.env.WATERMARK_TEXT ||
-    '─ᴜsᴇʀʙᴏᴛ ʙʏ @celineveyra'
+    auto
   ).trim()
-  return raw || '─ᴜsᴇʀʙᴏᴛ ʙʏ @celineveyra'
+  if (!raw || /celineveyra|meymel|callmymell/i.test(raw)) return auto
+  return raw
 }
 
 function escapeHtml(value = '') {
