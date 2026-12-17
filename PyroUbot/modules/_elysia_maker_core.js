@@ -7,7 +7,6 @@
 export const meta = { hidden: true, title: 'Elysia Maker Core', description: 'Internal maker core' }
 
 import { InputMedia } from '@mtcute/node'
-import { backendMaker, EPHOTO } from './_elysia_backend.js'
 
 const arg = (c) => String(c.rawArgs ?? c.args?.join?.(' ') ?? '').trim()
 const limit = (s, n = 400) => String(s || '').trim().slice(0, n)
@@ -338,16 +337,6 @@ export async function elysiaMaker(ctx, command) {
   try {
     if (['maker','makermenu','ephoto','textmaker','makers','listmaker'].includes(key)) {
       return sendHtml(ctx, makerMenuHtml(ctx), { title: 'Maker Menu' })
-    }
-
-    // Backend asli Elysia (ephoto360 + API canvas). Jika gagal untuk text-effect → fallback teks.
-    try {
-      if (await backendMaker(ctx, key, text, { sendPhoto, sendHtml, usageHtml, esc, senderName, senderUser })) return
-    } catch (e) {
-      console.error('[elysia-backend]', key, e?.message || e)
-      const fb = textPatterns[key]
-      if (!(EPHOTO[key] && fb && text)) throw e
-      return sendHtml(ctx, `<h2>${em(ctx,'art')} ${esc(key.toUpperCase())}</h2><blockquote expandable>${esc(fb(text)).replace(/\n/g,'<br>')}</blockquote><blockquote>⚠️ Server gambar sedang bermasalah (${esc(String(e?.message||e).slice(0,80))}), ditampilkan versi teks.</blockquote>`, { title: key })
     }
 
     // Text patterns
