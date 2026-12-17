@@ -1,0 +1,10 @@
+WAJIB / opsional di .env panel:
+
+# QRIS tampilan
+QRIS_SIZE=240
+QRIS_PAD=18
+QRIS_MARGIN=16
+
+# Guest: edit #gb_ jadi branding (BUKAN hapus — aman, hasil fitur tidak ikut hilang)
+GUEST_DELETE_TRIGGER=true
+GUEST_TRIGGER_EDIT=Userbot by: @celineveyra

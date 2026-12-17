@@ -1,0 +1,11 @@
+export const meta={hidden:true,title:'AQUA dongeng offline',emoji:'premium'};
+import {say,pick,arg,safe} from './_aqua_core.js';
+const tales=[
+ ['Lampu di Ujung Hutan','Di desa kecil, Lira menemukan lentera usang. Ia membawanya setiap kali menolong orang yang tersesat. Cahaya lentera tidak bertambah terang oleh minyak, melainkan oleh keberanian untuk berbagi. Ketika akhirnya lentera padam, seluruh warga desa datang membawa lampu masing-masing. Sejak itu tak seorang pun berjalan pulang sendirian.'],
+ ['Kura-Kura dan Jembatan','Seekor kura-kura melihat sungai meluap. Ia tidak dapat melompat seperti rusa, tetapi pelan-pelan mengumpulkan ranting. Hewan lain ikut membantu hingga sebuah jembatan terbentuk. Mereka sadar, perjalanan paling lambat pun dapat mengawali perubahan besar.'],
+ ['Pohon Pelangi','Bima merawat pohon yang daunnya selalu kusam. Setiap hari ia menyirami dan membersihkan tanahnya. Pada musim hujan, daun itu memantulkan tujuh warna matahari sore. Temannya bertanya rahasianya. Bima tersenyum: hal indah tumbuh dari perhatian yang sabar.'],
+ ['Roti Terakhir','Seorang pembuat roti hanya punya satu roti saat hujan besar datang. Ia membaginya menjadi potongan kecil untuk tetangganya. Esoknya, pintu tokonya dipenuhi orang membawa tepung, susu, dan buah. Kebaikan kecil telah pulang menjadi kebersamaan.'],
+ ['Burung Kertas','Nara membuat burung dari kertas bekas. Adiknya kecewa karena burung itu tak terbang. Nara mengajaknya keluar dan melempar burung itu mengikuti angin. Burung sederhana melayang sebentar, cukup lama untuk mengajarkan bahwa sesuatu tak harus sempurna agar membawa gembira.'],
+ ['Bintang yang Tersesat','Sebuah bintang merasa cahayanya terlalu kecil dibanding bulan. Di bawahnya, seorang anak takut berjalan di malam gelap. Anak itu menemukan jalan justru dari kerlip bintang kecil tersebut. Sejak itu sang bintang tidak lagi membandingkan dirinya dengan yang lain.']
+];
+export async function runDongeng(c){return safe(c,()=>{let t=arg(c).toLowerCase();if(t==='list')return say(c,'DAFTAR DONGENG',tales.map((x,i)=>`${i+1}. ${x[0]}`).join('\n')+'\nKetik .dongeng 1-6');let item=/^[1-6]$/.test(t)?tales[Number(t)-1]:tales.find(x=>x[0].toLowerCase().includes(t))||pick(tales);return say(c,'DONGENG • '+item[0],item[1]+'\n\nCerita offline adaptasi untuk Telegram.')})}

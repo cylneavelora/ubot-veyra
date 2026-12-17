@@ -1,0 +1,50 @@
+{
+  "name": "repouserbot-nodejs-mirror",
+  "version": "5.3.0",
+  "private": true,
+  "description": "Multi-user Telegram userbot with local JSON primary storage and encrypted Firebase Firestore snapshot backup/sync, hot-reload modules, Rich UI, persistent sessions, and automatic reconnect.",
+  "type": "module",
+  "main": "PyroUbot/__main__.js",
+  "scripts": {
+    "start": "node PyroUbot/__main__.js",
+    "check": "node --check PyroUbot/__main__.js && node --check PyroUbot/config.js && node --check PyroUbot/core/registry.js && node --check PyroUbot/core/rich-bridge.js && node --check PyroUbot/core/guest-bridge.js && node --check PyroUbot/core/access-manager.js && node --check PyroUbot/core/helpers/_cmd.js && node --check PyroUbot/core/helpers/auth-error.js && node --check PyroUbot/core/helpers/presentation.js && node --check PyroUbot/core/helpers/rich-ui.js && node --check PyroUbot/core/function/plugins.js && node --check PyroUbot/core/userbot-manager.js && node --check PyroUbot/core/control-bot.js && node --check PyroUbot/core/database/__init__.js && node --check PyroUbot/modules/wasender.js && node scripts/auth-error-selftest.js && node scripts/json-db-selftest.js && node tests/test-help-guest-fix.mjs",
+    "check:buildstiker": "node --check PyroUbot/modules/buildstiker.js",
+    "check:buildrich": "node --check PyroUbot/modules/buildauto.js && node --check PyroUbot/modules/buildrich.js && node --check PyroUbot/core/helpers/rich-build-kit.js && node --check PyroUbot/core/helpers/rich-media.js && node --check PyroUbot/core/helpers/ai-client.js",
+    "check:id": "node --check PyroUbot/modules/id.js && node --check PyroUbot/core/helpers/id-card.js && node --check PyroUbot/core/helpers/id-pending.js && node --check PyroUbot/core/control-bot.js",
+    "health": "node scripts/healthcheck.js",
+    "auth:test": "node scripts/auth-error-selftest.js",
+    "rgb:test": "node tests/test-rgb-buttons.mjs && node tests/test-help-layout.mjs",
+    "json:test": "node scripts/json-db-selftest.js && node tests/test-help-guest-fix.mjs",
+    "check:firebase": "node --check PyroUbot/core/firebase-sync.js",
+    "ai:check": "node scripts/ai-check.js",
+    "emoji:test": "node tests/test-premium-emoji.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@mtcute/convert": "^0.32.3",
+    "@mtcute/core": "^0.32.3",
+    "@mtcute/dispatcher": "^0.32.3",
+    "@mtcute/node": "^0.32.3",
+    "@google-cloud/firestore": "7.11.6",
+    "google-gax": "4.4.1",
+    "axios": "^1.12.2",
+    "dotenv": "^17.2.3",
+    "ffmpeg-static": "5.3.0",
+    "firebase-admin": "13.10.0",
+    "grammy": "^1.38.3",
+    "mongodb": "^6.12.0",
+    "ssh2": "^1.17.0",
+    "systeminformation": "^5.27.11",
+    "sharp": "^0.33.5",
+    "jsqr": "^1.4.0"
+  },
+  "allowScripts": {
+    "@firebase/util": true,
+    "@kxafunc/xbails": true,
+    "better-sqlite3": true,
+    "ffmpeg-static": true,
+    "protobufjs": true
+  }
+}

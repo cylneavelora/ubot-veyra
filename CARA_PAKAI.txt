@@ -1,0 +1,11 @@
+UBOT CELINE VEYRA - FULL FIXED v4
+
+1. Extract semua isi zip (timpa project lama)
+2. Atur .env
+3. npm install
+4. npm start / bash start.sh
+
+Perbaikan v4:
+- .id: kartu PNG dikirim dulu (layout baru), teks tidak kotak-kotak
+- wanted/fake/quoted: foto auto-kirim + teks sukses lebih rapi
+- fotolive: motion photo + caption digabung (sudah OK)

@@ -1,0 +1,36 @@
+{
+  "users": {
+    "7": {
+      "game": {
+        "mode": "off",
+        "chats": [],
+        "expiresAt": 0
+      },
+      "typing": {
+        "mode": "off",
+        "chats": [],
+        "expiresAt": 0
+      },
+      "record": {
+        "mode": "off",
+        "chats": [],
+        "expiresAt": 0
+      },
+      "upload": {
+        "mode": "off",
+        "chats": [],
+        "expiresAt": 0
+      },
+      "photo": {
+        "mode": "off",
+        "chats": [],
+        "expiresAt": 0
+      },
+      "stc": {
+        "mode": "off",
+        "chats": [],
+        "expiresAt": 0
+      }
+    }
+  }
+}

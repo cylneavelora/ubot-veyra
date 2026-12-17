@@ -1,0 +1,57 @@
+import { runConvertedHandler } from './_meymell_bridge.js';
+
+import axios from 'axios'
+
+const handler = async (m, { text }) => {
+  if (!text) {
+    return m.reply(`Contoh:\n.skiplink https://sfl.gl/`)
+  }
+
+  try {
+    const { data } = await axios.get(
+      'https://free-restapi.biz.id/api/skiplink',
+      {
+        params: {
+          url: text,
+          apikey: 'KaaOffc2'
+        }
+      }
+    )
+
+    if (!data.success) {
+      throw new Error(data.info?.message || 'Gagal bypass')
+    }
+
+    const hasil = data.directUrl
+
+    await m.reply(
+`✅ *Bypass Berhasil*
+
+📌 Type: ${data.type || '-'}
+🔗 Direct URL:
+${hasil}`
+    )
+
+  } catch (err) {
+    console.error(err)
+    m.reply(`❌ Error: ${err.message}`)
+  }
+}
+
+handler.help = ['skiplink <url>']
+handler.tags = ['tools']
+handler.command = ['skiplink']
+
+export const meta = {
+  "title": "Skiplink",
+  "description": "Fitur skiplink",
+  "category": "Fitur - downloader",
+  "usage": "{prefix}skiplink [teks]",
+  "emoji": "module"
+};
+export default function register({ registry }) {
+ if (["skiplink"].some(name => registry.get(name))) return;
+ registry.register(["skiplink"], async (ctx) => {
+  return runConvertedHandler(handler, ctx, { originalCommand: "skiplink", source: "downloader/skiplink.js", groupOnly: false, originalCommands: ["skiplink"] });
+ }, { primary:"skiplink", description:meta.description, usage:meta.usage, category:meta.category, emoji:meta.emoji });
+}

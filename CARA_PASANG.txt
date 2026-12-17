@@ -1,0 +1,14 @@
+CELINE + CLAIM TRIAL + BELI ROLE (v3)
+
+HANYA berubah:
+- PyroUbot/core/control-bot.js  (tombol trial + beli role + QRIS)
+- PyroUbot/config.js            (QRIS_IMAGE, DANA_NUMBER dari .env)
+- .env                          (contoh QRIS_IMAGE & DANA_NUMBER)
+
+Harga :
+Premium 4000 | Seles 7000 | Admin 10000 | Tangan Kanan 13000 | CEO 16000 | Owner 19000
+
+Pasang:
+1. Extract SEMUA ke /home/container
+2. Edit .env: QRIS_IMAGE=url_gambar_qris  DANA_NUMBER=08xxx
+3. npm install && npm start

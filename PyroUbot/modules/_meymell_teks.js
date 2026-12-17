@@ -1,0 +1,6 @@
+import {spawn} from 'node:child_process'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import os from 'node:os'
+export const meta={hidden:true,title:'Sintaks internal',emoji:'check'}
+export async function syntaxCheck(ctx){const arg=String(ctx.rawArgs||'').trim();if(!arg)return ctx.client.sendText(ctx.msg.chat.id,'Kirim kode JavaScript setelah .syntaxcheck (tanpa menjalankan kode).',{replyTo:ctx.msg.id});if(arg.length>12000)throw new Error('Kode maksimal 12.000 karakter');const dir=await fs.mkdtemp(path.join(os.tmpdir(),'celine-syntax-'));const file=path.join(dir,'snippet.mjs');try{await fs.writeFile(file,arg,'utf8');const result=await new Promise(resolve=>{let out='';let done=false;const p=spawn(process.execPath,['--check',file],{stdio:['ignore','pipe','pipe'],timeout:3500});p.stdout.on('data',v=>out+=String(v).slice(0,1000));p.stderr.on('data',v=>out+=String(v).slice(0,1000));p.on('error',e=>{if(!done){done=true;resolve({code:1,out:e.message})}});p.on('close',c=>{if(!done){done=true;resolve({code:c,out})}})});return ctx.client.sendText(ctx.msg.chat.id,result.code===0?'✅ Sintaks JavaScript valid (kode TIDAK dijalankan).':'❌ Sintaks bermasalah:\n'+result.out.replaceAll(file,'kode pengguna').slice(0,1200),{replyTo:ctx.msg.id})}finally{await fs.rm(dir,{recursive:true,force:true})}}
